@@ -20,7 +20,7 @@ Status: v1 is built (phases 1-6). See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.m
 
 ## Quickstart
 
-Requires Node `^20.19.0 || >=22.12.0`.
+Requires Node `^20.19.0 || >=22.12.0`. Building or testing the web UI (`ui/`) needs Node `>=22.12.0`; the published package ships the built UI, so running it does not.
 
 ```bash
 npm ci
