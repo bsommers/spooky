@@ -166,6 +166,7 @@ npm run build           # tsc -> dist/
 scripts/verify.sh       # typecheck + every tier: smoke unit integration system security torture
 scripts/verify.sh --coverage   # also enforce >= 90% line coverage on src/filters and src/registry
 npm run ui:install      # once: the web UI (ui/) is its own package; verify.sh also runs its tests (--no-ui / --no-e2e skip them)
+scripts/ci-local.sh      # local CI: core on Node 20.19/22/24, UI on 22, pinned-container e2e (--quick: current Node only)
 ```
 
 Tests are offline: the LLM is `MockLlmClient` or a local `127.0.0.1` stub server.

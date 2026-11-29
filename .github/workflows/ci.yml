@@ -1,13 +1,11 @@
-# Hosted CI. Deliberately lean: runs on pull requests and on main only, cancels superseded runs, skips doc-only changes.
+# Hosted CI, on demand only.
 # Run the same gate locally first: scripts/verify.sh (see docs/CHECKPOINT.md for the tiers).
 name: ci
 
+# Manual only (Actions tab -> ci -> Run workflow): the gate is run locally first with scripts/ci-local.sh, which
+# mirrors these jobs. Hosted minutes are spent only when someone asks for an independent run.
 on:
-  pull_request:
-    paths-ignore: ['**/*.md', 'docs/**', '.planning/**']
-  push:
-    branches: [main]
-    paths-ignore: ['**/*.md', 'docs/**', '.planning/**']
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}

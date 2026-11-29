@@ -10,7 +10,7 @@ describe('Personas screen', () => {
   it('lists the personas and shows the first one in detail: tone fields, mandates, banned phrases', async () => {
     renderScreen('#/personas');
     const list = await screen.findByRole('listbox', { name: 'Personas' });
-    expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual(['Executive', 'Engineer']);
+    expect((await within(list).findAllByRole('option')).map((o) => o.textContent)).toEqual(['Executive', 'Engineer']);
     const detail = screen.getByRole('region', { name: 'Executive' });
     expect(detail).toHaveTextContent('lowCognitive load'.replace('lowCognitive load', 'Cognitive load'));
     expect(detail).toHaveTextContent('lead with the decision');

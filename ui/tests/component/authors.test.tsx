@@ -14,7 +14,7 @@ describe('Authors and ingest screen', () => {
     const client = mockClient();
     renderApp('#/authors', client);
     const list = await screen.findByRole('listbox', { name: 'Authors' });
-    expect(within(list).getAllByRole('option')).toHaveLength(2);
+    expect(await within(list).findAllByRole('option')).toHaveLength(2);
     const profile = await ready();
     expect(profile).toHaveTextContent('4,210 words');
     expect(profile).toHaveTextContent('however, therefore, then');

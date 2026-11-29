@@ -26,7 +26,7 @@ describe('Generate screen', () => {
     expect(screen.getByRole('button', { name: 'Generate' })).toBeDisabled();
     await user.click(author);
     const listbox = await screen.findByRole('listbox');
-    expect(within(listbox).getAllByRole('option').map((o) => o.textContent)).toEqual(AUTHORS.authors.map((a) => `${a.displayName} (${a.authorId})`));
+    expect((await within(listbox).findAllByRole('option')).map((o) => o.textContent)).toEqual(AUTHORS.authors.map((a) => `${a.displayName} (${a.authorId})`));
   });
 
   it('cannot submit an empty or whitespace-only draft', async () => {
