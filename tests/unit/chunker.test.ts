@@ -200,5 +200,5 @@ describe('chunk: pathological input stays fast and terminates', () => {
     const out = chunk('y'.repeat(1_000_000), { size: 800, overlap: 799, maxChunks: 2_000_000 });
     expect(out.length).toBeGreaterThan(1000);
     expect(performance.now() - t0).toBeLessThan(15_000);
-  });
+  }, 30_000); // Node 20 needs ~6 s here (Node 26 ~2.4 s); the 15 s assertion is the real bound, this only lifts vitest's 5 s default.
 });

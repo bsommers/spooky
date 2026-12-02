@@ -1,0 +1,84 @@
+# Hosted CI, on demand only.
+# Run the same gate locally first: scripts/verify.sh (see docs/CHECKPOINT.md for the tiers).
+name: ci
+
+# Manual only (Actions tab -> ci -> Run workflow): the gate is run locally first with scripts/ci-local.sh, which
+# mirrors these jobs. Hosted minutes are spent only when someone asks for an independent run.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Root package (CLI, API, MCP server, filters): every supported Node line.
+  core:
+    name: core (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20.19', '22', '24']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: scripts/verify.sh --no-ui
+
+  # Web UI: its dev toolchain (stylelint 18, vitest 5) needs Node >= 22.12. Includes the root gate once more on 22 via --no-e2e.
+  ui:
+    name: ui (typecheck, lint, unit/component/a11y, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+      - run: npm ci
+      - run: npm run ui:install
+      - run: scripts/verify.sh --no-e2e
+
+  # Playwright in the version-pinned container, so screenshots match the committed baselines.
+  e2e:
+    name: e2e (pinned Playwright container)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+      - run: npm ci
+      - run: npm run ui:install
+      - run: npm run ui:e2e:container
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            ui/test-results
+            ui/playwright-report
+          retention-days: 7

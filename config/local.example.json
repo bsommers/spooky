@@ -1,0 +1,8 @@
+{
+  "llm": { "provider": "openai-compat", "baseUrl": "http://localhost:11434/v1", "model": "REPLACE_WITH_OLLAMA_MODEL", "maxRetries": 2 },
+  "limits": { "maxInputChars": 200000 },
+  "personas": [
+    { "key": "exec", "name": "Executive", "cognitiveLoad": "low", "informationDensity": "medium", "structuralMandates": ["lead with the decision"], "bannedPhrases": ["synergy", "deep dive"] },
+    { "key": "engineer", "name": "Engineer", "cognitiveLoad": "high", "informationDensity": "high", "structuralMandates": [], "bannedPhrases": [] }
+  ]
+}

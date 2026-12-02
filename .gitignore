@@ -11,3 +11,11 @@ ui/.e2e-state/
 ui/.e2e-state-token/
 ui/test-results/
 ui/playwright-report/
+
+# Local-only LLM/serve configs and launchers (never committed; see config/local.example.json)
+config/*.local.*
+scripts/*.local.*
+
+# GSD tool-local state (per-machine, never committed)
+.planning/config.json
+.planning/state.json

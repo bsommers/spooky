@@ -4,7 +4,9 @@
 //    nor an SDK error message can carry response text (or anything that echoes the key) into our errors.
 //  * Failures are mapped to `LlmTransportError(kind, status)`; the SDK's own error objects are never kept as a cause.
 //  * The API key is held in a private field and is not part of `toJSON`.
-import Anthropic from '@anthropic-ai/sdk';
+// The SDK is loaded on first use, not at import: v0.40 pulls in node-fetch@2 -> tr46 -> the deprecated `punycode` builtin, whose
+// DeprecationWarning would otherwise land on stderr of every CLI/serve run on Node 22+, even with no Anthropic provider configured.
+import type Anthropic from '@anthropic-ai/sdk';
 import { ConfigError } from '../models/errors.js';
 import type { LlmClient, LlmRequest } from '../models/types.js';
 import { ENDPOINT_MESSAGES, endpointProblem } from './endpoint.js';
@@ -24,7 +26,7 @@ export interface AnthropicClientOptions {
 }
 
 export class AnthropicClient implements LlmClient {
-  readonly #sdk: Anthropic;
+  #sdkInit: (() => Promise<{ client: Anthropic; mod: typeof import('@anthropic-ai/sdk') }>) | undefined;
   readonly #model: string;
   readonly #timeoutMs: number;
   readonly #retry: RetryOptions;
@@ -42,13 +44,15 @@ export class AnthropicClient implements LlmClient {
     this.#retry = options.retry ?? {};
     const maxBytes = positive(options.maxResponseBytes, DEFAULT_MAX_RESPONSE_BYTES);
     const inner: FetchLike = options.fetch ?? ((input, init) => fetch(input, init));
-    this.#sdk = new Anthropic({
+    const sdkOptions = {
       apiKey: options.apiKey,
       ...(options.baseUrl === undefined ? {} : { baseURL: options.baseUrl }),
       maxRetries: 0,
       timeout: this.#timeoutMs,
       fetch: boundedFetch(inner, maxBytes) as unknown as NonNullable<ConstructorParameters<typeof Anthropic>[0]>['fetch'],
-    });
+    };
+    let loading: Promise<{ client: Anthropic; mod: typeof import('@anthropic-ai/sdk') }> | undefined;
+    this.#sdkInit = () => (loading ??= import('@anthropic-ai/sdk').then((mod) => ({ mod, client: new mod.default(sdkOptions) })));
   }
 
   complete(req: LlmRequest): Promise<string> {
@@ -57,13 +61,16 @@ export class AnthropicClient implements LlmClient {
 
   async #attempt(req: LlmRequest): Promise<string> {
     let message: Anthropic.Message;
+    let mod: typeof import('@anthropic-ai/sdk') | undefined;
     try {
-      message = await this.#sdk.messages.create(
+      const sdk = await this.#sdkInit!();
+      mod = sdk.mod;
+      message = await sdk.client.messages.create(
         { model: this.#model, max_tokens: req.maxTokens, temperature: req.temperature, system: req.system, messages: [{ role: 'user', content: req.user }] },
         { signal: AbortSignal.timeout(this.#timeoutMs) },
       );
     } catch (err) {
-      throw mapSdkError(err);
+      throw mapSdkError(err, mod);
     }
     // stop_reason "max_tokens" = the answer was cut off at the token limit: a failure, never a success.
     if ((message as { stop_reason?: unknown } | null)?.stop_reason === 'max_tokens') throw new LlmTransportError('truncated');
@@ -103,10 +110,12 @@ function boundedFetch(inner: FetchLike, maxBytes: number): FetchLike {
 }
 
 /** Reduce any SDK failure to a secret-free transport error. */
-function mapSdkError(err: unknown): LlmTransportError {
+function mapSdkError(err: unknown, mod: typeof import('@anthropic-ai/sdk') | undefined): LlmTransportError {
   for (let e: unknown = err, depth = 0; e instanceof Error && depth < 5; e = (e as { cause?: unknown }).cause, depth++) {
     if (e instanceof LlmTransportError) return e;
   }
+  const Anthropic = mod?.default;
+  if (Anthropic === undefined) return new LlmTransportError('invalid-response'); // the SDK itself failed to load
   if (err instanceof Anthropic.APIConnectionTimeoutError) return new LlmTransportError('timeout');
   if (err instanceof Anthropic.APIUserAbortError) return new LlmTransportError('timeout');
   if (err instanceof Anthropic.APIConnectionError) {
