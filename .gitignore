@@ -19,3 +19,6 @@ scripts/*.local.*
 # GSD tool-local state (per-machine, never committed)
 .planning/config.json
 .planning/state.json
+
+# Generated knowledge graph (graphify)
+graphify-out/
